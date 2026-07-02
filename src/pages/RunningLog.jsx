@@ -9,6 +9,20 @@ import { fmt, rpeColor } from '../utils/formatters'
 import DataTag from '../components/common/DataTag'
 import AlertItem from '../components/common/AlertItem'
 
+// ISO week key computed purely on the y-m-d calendar date (UTC math), avoiding
+// local-timezone off-by-one issues around week boundaries.
+function isoWeekKey(iso) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const date = new Date(Date.UTC(y, m - 1, d))
+  const dayNum = (date.getUTCDay() + 6) % 7
+  date.setUTCDate(date.getUTCDate() - dayNum + 3)
+  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4))
+  const firstDayNum = (firstThursday.getUTCDay() + 6) % 7
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNum + 3)
+  const week = 1 + Math.round((date - firstThursday) / (7 * 86400000))
+  return `${date.getUTCFullYear()}-W${week}`
+}
+
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
@@ -198,6 +212,19 @@ export default function RunningLog() {
   const sorted = useMemo(() =>
     [...runningSessions].sort((a, b) => b.date.localeCompare(a.date)), [runningSessions])
 
+  // Numero progressivo dell'uscita all'interno della stessa settimana ISO (1ª, 2ª, ...)
+  const weeklyRunNumbers = useMemo(() => {
+    const ascending = [...runningSessions].sort((a, b) => a.date.localeCompare(b.date))
+    const counters = {}
+    const map = {}
+    ascending.forEach(run => {
+      const key = isoWeekKey(run.date)
+      counters[key] = (counters[key] || 0) + 1
+      map[run.id] = counters[key]
+    })
+    return map
+  }, [runningSessions])
+
   const distChartData = useMemo(() =>
     [...runningSessions].sort((a, b) => a.date.localeCompare(b.date)).slice(-10).map(s => ({
       date: fmt.dateShort(s.date),
@@ -321,6 +348,7 @@ export default function RunningLog() {
               <thead>
                 <tr className="border-b border-border text-text-muted">
                   <th className="text-left px-4 py-2.5 font-medium">Data</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Uscita</th>
                   <th className="text-left px-4 py-2.5 font-medium">Tipo</th>
                   <th className="text-left px-4 py-2.5 font-medium">Durata</th>
                   <th className="text-left px-4 py-2.5 font-medium">Distanza</th>
@@ -338,6 +366,7 @@ export default function RunningLog() {
                   return (
                     <tr key={run.id} className="border-b border-border/30 table-row-hover group">
                       <td className="px-4 py-2.5 font-mono text-text-secondary">{fmt.date(run.date)}</td>
+                      <td className="px-4 py-2.5 font-mono text-text-secondary">#{weeklyRunNumbers[run.id]} sett.</td>
                       <td className="px-4 py-2.5">
                         <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-2xs font-medium ${rt?.bgClass || 'bg-surface-3 text-text-muted'}`}>
                           {rt?.label || run.type}

@@ -11,7 +11,7 @@ import { runAIAssessment, computeWeeklyAvg, computeWeightTrend, computeWeeklyVol
 const AppContext = createContext(null)
 
 // Bump this when data files change structure to force a fresh load from source files.
-const STORAGE_VERSION = '2'
+const STORAGE_VERSION = '3'
 const STORAGE_KEYS = [
   'wo_athlete', 'wo_bodyMetrics', 'wo_dailyWeights',
   'wo_nutrition', 'wo_nutritionHistory', 'wo_exercises',
